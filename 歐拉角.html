@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>歐拉角互動演示器 - 簡報專用版</title>
+    <title>歐拉角互動演示器 - 簡報專用</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet">
@@ -45,12 +45,10 @@
 </head>
 <body>
 
-    <!-- UI 控制面板 -->
     <div class="absolute top-6 left-6 z-10 w-80 control-panel p-6 rounded-2xl shadow-2xl">
-        <h1 class="text-xl font-bold text-white mb-2">3D 歐拉角演示</h1>
-        <p class="text-xs text-slate-400 mb-6 font-medium">順序: Z-Y-X (Yaw-Pitch-Roll)</p>
+        <h1 class="text-xl font-bold text-white mb-1">歐拉角旋轉演示</h1>
+        <p class="text-xs text-slate-400 mb-6 font-medium">旋轉順序: Z-Y-X (Yaw-Pitch-Roll)</p>
         
-        <!-- 控制項 -->
         <div class="space-y-6">
             <div>
                 <div class="slider-label">
@@ -74,53 +72,45 @@
             </div>
         </div>
 
-        <!-- 死鎖警告 -->
         <div id="gimbal-warning" class="hidden mt-6 p-3 bg-red-900/30 border border-red-500/50 rounded-lg text-red-200 text-xs animate-pulse text-center">
             ⚠️ 偵測到萬向節死鎖 (Gimbal Lock)
         </div>
 
-        <!-- 矩陣顯示 -->
         <div class="mt-8">
-            <h2 class="text-xs font-bold text-slate-500 mb-3 uppercase tracking-widest">Rotation Matrix</h2>
-            <div id="matrix-display" class="grid grid-cols-3 gap-1.5">
-                <!-- 由 JS 填入 -->
-            </div>
+            <h2 class="text-xs font-bold text-slate-500 mb-3 uppercase tracking-widest">旋轉矩陣 Rotation Matrix</h2>
+            <div id="matrix-display" class="grid grid-cols-3 gap-1.5"></div>
         </div>
 
         <button id="reset" class="mt-8 w-full py-2.5 bg-slate-800 hover:bg-slate-700 text-white rounded-xl transition-all font-semibold text-sm border border-slate-700">
-            重設為初始狀態 (Reset)
+            重設 (Reset)
         </button>
     </div>
 
-    <!-- 3D 容器 -->
     <div id="canvas-container" class="w-full h-screen"></div>
 
     <script>
         let scene, camera, renderer, objectGroup, staticAxes;
-        const sliders = {
-            roll: document.getElementById('roll'),
-            pitch: document.getElementById('pitch'),
-            yaw: document.getElementById('yaw')
+        const sliders = { 
+            roll: document.getElementById('roll'), 
+            pitch: document.getElementById('pitch'), 
+            yaw: document.getElementById('yaw') 
         };
-        const displays = {
-            roll: document.getElementById('val-roll'),
-            pitch: document.getElementById('val-pitch'),
-            yaw: document.getElementById('val-yaw')
+        const displays = { 
+            roll: document.getElementById('val-roll'), 
+            pitch: document.getElementById('val-pitch'), 
+            yaw: document.getElementById('val-yaw') 
         };
         const matrixContainer = document.getElementById('matrix-display');
         const warning = document.getElementById('gimbal-warning');
 
-        // 文字標籤生成器
         function createTextLabel(text, color) {
             const canvas = document.createElement('canvas');
-            canvas.width = 128;
-            canvas.height = 128;
+            canvas.width = 128; canvas.height = 128;
             const ctx = canvas.getContext('2d');
             ctx.font = 'bold 70px Inter, sans-serif';
             ctx.fillStyle = color;
             ctx.textAlign = 'center';
             ctx.fillText(text, 64, 90);
-            
             const texture = new THREE.CanvasTexture(canvas);
             const spriteMaterial = new THREE.SpriteMaterial({ map: texture });
             const sprite = new THREE.Sprite(spriteMaterial);
@@ -139,68 +129,52 @@
             renderer.setPixelRatio(window.devicePixelRatio);
             document.getElementById('canvas-container').appendChild(renderer.domElement);
 
-            // 光源
-            const ambientLight = new THREE.AmbientLight(0xffffff, 0.7);
-            scene.add(ambientLight);
+            scene.add(new THREE.AmbientLight(0xffffff, 0.7));
             const spotLight = new THREE.SpotLight(0xffffff, 1);
             spotLight.position.set(10, 10, 10);
             scene.add(spotLight);
 
-            // 1. 初始靜態參考軸 (灰透明)
+            // 1. 初始參考軸 (灰透明，固定不動)
             staticAxes = new THREE.Group();
-            const axisLength = 4.5;
-            
-            const createStaticAxis = (dir, color, label) => {
-                const mat = new THREE.LineBasicMaterial({ color: 0x64748b, transparent: true, opacity: 0.2 });
-                const pts = [new THREE.Vector3(0,0,0), dir.clone().multiplyScalar(axisLength)];
+            const createStaticAxis = (dir, label) => {
+                const mat = new THREE.LineBasicMaterial({ 
+                    color: 0x64748b, 
+                    transparent: true, 
+                    opacity: 0.3 
+                });
+                const pts = [new THREE.Vector3(0,0,0), dir.clone().multiplyScalar(4.5)];
                 const geo = new THREE.BufferGeometry().setFromPoints(pts);
-                const line = new THREE.Line(geo, mat);
-                staticAxes.add(line);
-                
-                const l = createTextLabel(label, '#475569');
-                l.position.copy(dir).multiplyScalar(axisLength + 0.3);
+                staticAxes.add(new THREE.Line(geo, mat));
+                const l = createTextLabel(label, '#64748b');
+                l.position.copy(dir).multiplyScalar(4.8);
                 staticAxes.add(l);
             };
-            
-            createStaticAxis(new THREE.Vector3(1,0,0), 0x64748b, 'X0');
-            createStaticAxis(new THREE.Vector3(0,1,0), 0x64748b, 'Y0');
-            createStaticAxis(new THREE.Vector3(0,0,1), 0x64748b, 'Z0');
+            createStaticAxis(new THREE.Vector3(1,0,0), 'X0');
+            createStaticAxis(new THREE.Vector3(0,1,0), 'Y0');
+            createStaticAxis(new THREE.Vector3(0,0,1), 'Z0');
             scene.add(staticAxes);
 
-            // 2. 旋轉物體與動態軸
+            // 2. 動態軸 (隨旋轉變動)
             objectGroup = new THREE.Group();
-            
-            // 繪製彩色動態軸
             const createAxis = (dir, color, label) => {
-                const mat = new THREE.LineBasicMaterial({ color: color, linewidth: 3 });
+                const mat = new THREE.LineBasicMaterial({ color: color, linewidth: 2 });
                 const pts = [new THREE.Vector3(0,0,0), dir.clone().multiplyScalar(3.5)];
                 const geo = new THREE.BufferGeometry().setFromPoints(pts);
                 const line = new THREE.Line(geo, mat);
                 objectGroup.add(line);
-                
                 const l = createTextLabel(label, color);
                 l.position.copy(dir).multiplyScalar(3.8);
                 objectGroup.add(l);
             };
-
-            createAxis(new THREE.Vector3(1,0,0), '#ef4444', 'X'); // Roll
-            createAxis(new THREE.Vector3(0,1,0), '#22c55e', 'Y'); // Pitch
-            createAxis(new THREE.Vector3(0,0,1), '#3b82f6', 'Z'); // Yaw
-            
-            // 中間放一個半透明的小方塊作為參考
-            const boxGeo = new THREE.BoxGeometry(1.5, 0.1, 1.5);
-            const boxMat = new THREE.MeshPhongMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.1 });
-            const box = new THREE.Mesh(boxGeo, boxMat);
-            objectGroup.add(box);
-
+            createAxis(new THREE.Vector3(1,0,0), '#ef4444', 'X');
+            createAxis(new THREE.Vector3(0,1,0), '#22c55e', 'Y');
+            createAxis(new THREE.Vector3(0,0,1), '#3b82f6', 'Z');
             scene.add(objectGroup);
 
-            // 輔助地面網格
-            const grid = new THREE.GridHelper(20, 20, 0x1e293b, 0x0f172a);
-            grid.position.y = -0.01;
-            scene.add(grid);
+            // 輔助地面
+            scene.add(new THREE.GridHelper(20, 20, 0x1e293b, 0x0f172a));
 
-            // 事件綁定
+            // 控制器事件
             Object.values(sliders).forEach(s => s.addEventListener('input', update));
             document.getElementById('reset').onclick = () => {
                 sliders.roll.value = 0; sliders.pitch.value = 0; sliders.yaw.value = 0;
@@ -221,10 +195,10 @@
             displays.pitch.innerText = sliders.pitch.value;
             displays.yaw.innerText = sliders.yaw.value;
 
-            // 順序與矩陣公式同步: Z-Y-X (Intrinsic)
+            // 歐拉旋轉 (Z-Y-X 對應內旋 XYZ)
             objectGroup.rotation.set(r, p, y, 'XYZ');
 
-            // 死鎖提醒
+            // 死鎖警示 (Pitch 接近 90 度)
             if (Math.abs(parseFloat(sliders.pitch.value)) >= 89) {
                 warning.classList.remove('hidden');
             } else {
@@ -238,7 +212,6 @@
             objectGroup.updateMatrixWorld();
             const m = objectGroup.matrix.elements;
             matrixContainer.innerHTML = '';
-            // Row-major 展示
             for (let i = 0; i < 3; i++) {
                 for (let j = 0; j < 3; j++) {
                     const cell = document.createElement('div');
@@ -257,7 +230,7 @@
 
         function animate() {
             requestAnimationFrame(animate);
-            // 讓整個場景微幅旋轉，增加 3D 感
+            // 場景微幅自轉增加 3D 立體感
             scene.rotation.y += 0.001;
             renderer.render(scene, camera);
         }
